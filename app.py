@@ -151,9 +151,19 @@ def formatar_pedido(o):
 def _extrair_dados(res):
     """Normaliza a resposta bruta da eShip v3 pra lista de ordens + paginação."""
     if not isinstance(res, dict):
-        return [], {}
+        return None, {"erro": "Resposta inesperada da API da eShip"}
     if res.get("erro"):
         return None, {"erro": res.get("msg", "Falha ao consultar a API da eShip")}
+
+    # A eShip retorna erros de validação (ex: api key faltando/inválida) em "erros",
+    # com status HTTP 200 mesmo assim — sem checar isso, a tela só mostra "vazio".
+    erros_eship = res.get("erros")
+    if erros_eship:
+        primeiro = erros_eship[0] if isinstance(erros_eship, list) else erros_eship
+        msg = primeiro
+        if isinstance(primeiro, dict):
+            msg = (primeiro.get("erro") or {}).get("mensagem") or primeiro
+        return None, {"erro": f"eShip: {msg}"}
 
     corpo = res.get("corpo") or {}
     body = corpo.get("body") or {}
