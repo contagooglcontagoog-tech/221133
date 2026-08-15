@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eShip UI - Onyx</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            background-image: radial-gradient(circle at 50% -20%, #1e293b, #0f172a);
+        }
+        .glass {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .btn-glow {
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
+            transition: all 0.3s ease;
+        }
+        .btn-glow:hover {
+            box-shadow: 0 0 25px rgba(56, 189, 248, 0.6);
+            transform: translateY(-2px);
+        }
+        .spinner { animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        select, input { color-scheme: dark; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+    <div class="w-full max-w-[1600px]">
+        <header class="flex flex-wrap justify-between items-center gap-4 mb-8">
+            <div>
+                <h1 class="text-4xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-indigo-500">
+                    Central eShip
+                </h1>
+                <p class="text-slate-400 mt-1 font-semibold tracking-wide uppercase text-sm">Controle de Expedição, Clientes &amp; NFe</p>
+            </div>
+            <button onclick="carregarDados(1)" class="glass btn-glow bg-slate-800 text-sky-400 px-6 py-3 rounded-xl font-bold flex items-center gap-3">
+                <svg id="loading-icon" class="w-5 h-5 hidden spinner" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Puxar Tabela (API)
+            </button>
+        </header>
+
+        <!-- Filtros -->
+        <div class="glass rounded-2xl p-5 mb-6 flex flex-wrap gap-4 items-end">
+            <div class="flex flex-col gap-1">
+                <label class="text-xs uppercase text-slate-400 font-bold">Período</label>
+                <select id="f-periodo" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm min-w-[160px]">
+                    {% for p in periodo_opcoes %}
+                    <option value="{{ p.id }}" {% if p.id == 10004 %}selected{% endif %}>{{ p.descricao }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <label class="text-xs uppercase text-slate-400 font-bold">Status</label>
+                <select id="f-status" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm min-w-[180px]">
+                    <option value="">Todos</option>
+                    {% for s in status_opcoes %}
+                    <option value="{{ s.id }}">{{ s.descricao }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <label class="text-xs uppercase text-slate-400 font-bold">Registros</label>
+                <select id="f-qtd" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                    <option value="25">25</option>
+                    <option value="50" selected>50</option>
+                    <option value="100">100</option>
+                    <option value="200">200</option>
+                </select>
+            </div>
+            <div class="flex flex-col gap-1 flex-1 min-w-[220px]">
+                <label class="text-xs uppercase text-slate-400 font-bold">Buscar por Nº do Pedido / Ordem</label>
+                <input id="f-busca" type="text" placeholder="Ex: 11535405" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm w-full">
+            </div>
+            <button onclick="carregarDados(1)" class="bg-sky-500 hover:bg-sky-400 transition text-slate-900 font-bold px-5 py-2 rounded-lg">
+                Filtrar
+            </button>
+        </div>
+
+        <div class="glass rounded-2xl overflow-hidden shadow-2xl border border-slate-700/50">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-800/80 text-slate-300 text-xs uppercase tracking-widest">
+                            <th class="p-4 border-b border-slate-700">Pedido</th>
+                            <th class="p-4 border-b border-slate-700">Data</th>
+                            <th class="p-4 border-b border-slate-700">Cliente</th>
+                            <th class="p-4 border-b border-slate-700">Contato</th>
+                            <th class="p-4 border-b border-slate-700">Endereço</th>
+                            <th class="p-4 border-b border-slate-700">Transportadora</th>
+                            <th class="p-4 border-b border-slate-700">Status</th>
+                            <th class="p-4 border-b border-slate-700">Nota Fiscal</th>
+                            <th class="p-4 border-b border-slate-700">Valor Nota</th>
+                            <th class="p-4 border-b border-slate-700"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-body" class="divide-y divide-slate-700/50 text-slate-300">
+                        <tr>
+                            <td colspan="10" class="p-10 text-center text-slate-500 text-lg">
+                                Clique no botão acima para conectar com a eShip e montar a tabela.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex justify-between items-center p-4 border-t border-slate-700/50 text-sm text-slate-400" id="paginacao-bar">
+                <span id="paginacao-info"></span>
+                <div class="flex gap-2">
+                    <button onclick="paginaAnterior()" class="glass px-4 py-2 rounded-lg hover:bg-slate-700/50">← Anterior</button>
+                    <button onclick="proximaPagina()" class="glass px-4 py-2 rounded-lg hover:bg-slate-700/50">Próxima →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Detalhes -->
+    <div id="modal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-50">
+        <div class="glass rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 border border-slate-700">
+            <div class="flex justify-between items-start mb-4">
+                <h2 class="text-2xl font-bold text-sky-400">Detalhes do Pedido</h2>
+                <button onclick="fecharModal()" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div id="modal-body" class="text-sm text-slate-300 space-y-4"></div>
+        </div>
+    </div>
+
+    <script>
+        let paginaAtual = 1;
+        let ultimaPaginacao = {};
+
+        function fmtMoeda(v) {
+            return (v || 0).toLocaleString('pt-br', { style: 'currency', currency: 'BRL' });
+        }
+
+        async function carregarDados(pagina) {
+            paginaAtual = pagina || 1;
+            const tbody = document.getElementById('tabela-body');
+            const icon = document.getElementById('loading-icon');
+
+            const periodo = document.getElementById('f-periodo').value;
+            const status = document.getElementById('f-status').value;
+            const qtd = document.getElementById('f-qtd').value;
+            const busca = document.getElementById('f-busca').value.trim();
+
+            const params = new URLSearchParams({ periodo, status, quantidade: qtd, pagina: paginaAtual, busca });
+
+            icon.classList.remove('hidden');
+            tbody.innerHTML = '<tr><td colspan="10" class="p-10 text-center text-sky-400 font-semibold animate-pulse">Acessando API da eShip...</td></tr>';
+
+            try {
+                const res = await fetch('/api/pedidos?' + params.toString());
+                const data = await res.json();
+
+                tbody.innerHTML = '';
+
+                if (data.erro) {
+                    tbody.innerHTML = `<tr><td colspan="10" class="p-10 text-center text-red-500 font-bold">${data.erro}</td></tr>`;
+                    document.getElementById('paginacao-info').textContent = '';
+                    return;
+                }
+
+                const pedidos = data.pedidos || [];
+                ultimaPaginacao = data.paginacao || {};
+
+                if (pedidos.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="10" class="p-10 text-center text-slate-500">Nenhum pedido encontrado com esses filtros.</td></tr>';
+                } else {
+                    pedidos.forEach(item => renderLinha(tbody, item));
+                }
+
+                const p = ultimaPaginacao;
+                document.getElementById('paginacao-info').textContent = p.totalRegistros
+                    ? `Página ${p.paginaAtual || paginaAtual} de ${p.quantidadePaginas || 1} — ${p.totalRegistros} pedidos no total`
+                    : '';
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-10 text-center text-red-400 font-bold">Falha crítica: ${err.message}</td></tr>`;
+            } finally {
+                icon.classList.add('hidden');
+            }
+        }
+
+        function renderLinha(tbody, item) {
+            const statusStyle = `color: ${item.status_cor}; background: ${item.status_cor}22; border: 1px solid ${item.status_cor}55;`;
+
+            const nfConteudo = item.nota_pdf_url
+                ? `<a href="${item.nota_pdf_url}" target="_blank" class="text-sky-400 hover:text-sky-300 underline font-mono" title="Abrir PDF (DANFE) da nota">${item.nota_numero || '—'}/${item.nota_serie || '-'} 📄</a>`
+                : `<span class="text-slate-500 font-mono">${item.nota_numero || 'Pendente'}</span>`;
+
+            const endereco = item.endereco || {};
+            const enderecoResumo = [endereco.cidade, endereco.uf].filter(Boolean).join('/') || 'N/A';
+
+            const row = document.createElement('tr');
+            row.className = 'hover:bg-slate-800/50 transition-colors';
+            row.innerHTML = `
+                <td class="p-4 font-mono text-xs text-sky-100">
+                    #${item.pedido}
+                    ${item.numero_origem ? `<div class="text-slate-500">Orig: ${item.numero_origem}</div>` : ''}
+                </td>
+                <td class="p-4 text-xs text-slate-400">${item.data_lancamento || ''}</td>
+                <td class="p-4">
+                    <div class="font-semibold text-white">${item.cliente_nome}</div>
+                    <div class="text-xs text-slate-500 font-mono">${item.cliente_documento || ''}</div>
+                </td>
+                <td class="p-4 text-xs text-slate-400">${item.telefone}</td>
+                <td class="p-4 text-xs text-slate-400" title="${endereco.completo || ''}">${enderecoResumo}</td>
+                <td class="p-4 text-xs">${item.transportadora}</td>
+                <td class="p-4">
+                    <span class="px-3 py-1 rounded-full text-xs font-bold shadow-sm" style="${statusStyle}">
+                        ${item.status}
+                    </span>
+                </td>
+                <td class="p-4">${nfConteudo}</td>
+                <td class="p-4 font-mono text-xs">${fmtMoeda(item.nota_valor)}</td>
+                <td class="p-4">
+                    <button class="text-slate-400 hover:text-sky-400 text-xs font-bold border border-slate-700 rounded-lg px-3 py-1.5" onclick="abrirModal(${item.pedido})">Detalhes</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        function paginaAnterior() {
+            if (paginaAtual > 1) carregarDados(paginaAtual - 1);
+        }
+        function proximaPagina() {
+            const max = ultimaPaginacao.quantidadePaginas || 1;
+            if (paginaAtual < max) carregarDados(paginaAtual + 1);
+        }
+
+        async function abrirModal(idPedido) {
+            const modal = document.getElementById('modal');
+            const body = document.getElementById('modal-body');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            body.innerHTML = '<p class="text-sky-400 animate-pulse">Carregando detalhes...</p>';
+
+            try {
+                const res = await fetch(`/api/pedido/${idPedido}`);
+                const item = await res.json();
+
+                if (item.erro) {
+                    body.innerHTML = `<p class="text-red-400 font-bold">${item.erro}</p>`;
+                    return;
+                }
+
+                const end = item.endereco || {};
+                const produtosHtml = (item.produtos || []).map(p => `
+                    <tr class="border-b border-slate-800">
+                        <td class="py-1 pr-3 font-mono text-xs">${p.codigo}</td>
+                        <td class="py-1 pr-3">${p.descricao}</td>
+                        <td class="py-1 text-right">${p.quantidade}</td>
+                    </tr>
+                `).join('') || '<tr><td class="py-2 text-slate-500">Sem itens</td></tr>';
+
+                body.innerHTML = `
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <h3 class="text-xs uppercase text-slate-500 font-bold mb-1">Pedido</h3>
+                            <p class="text-white font-semibold">#${item.pedido} — ${item.status}</p>
+                            <p class="text-xs text-slate-500">${item.tipo_ordem} · Armazém: ${item.armazem}</p>
+                        </div>
+                        <div>
+                            <h3 class="text-xs uppercase text-slate-500 font-bold mb-1">Nota Fiscal</h3>
+                            <p>${item.nota_numero ? `Nº ${item.nota_numero} / Série ${item.nota_serie}` : 'Sem nota emitida'}</p>
+                            <p class="text-xs text-slate-500 font-mono break-all">${item.nota_chave || ''}</p>
+                            <p class="text-xs text-slate-400">Emitida em: ${item.nota_data_emissao || '—'}</p>
+                            ${item.nota_pdf_url ? `
+                                <div class="flex gap-2 mt-2">
+                                    <a href="${item.nota_pdf_url}" target="_blank" class="inline-block text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-900 px-3 py-1.5 rounded-lg">📄 Ver PDF (DANFE)</a>
+                                    <a href="${item.nota_xml_url}" class="inline-block text-xs font-bold border border-slate-600 text-slate-300 hover:border-slate-400 px-3 py-1.5 rounded-lg">⬇ XML</a>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <h3 class="text-xs uppercase text-slate-500 font-bold mb-1">Cliente</h3>
+                            <p class="text-white font-semibold">${item.cliente_nome}</p>
+                            <p class="text-xs text-slate-500 font-mono">${item.cliente_documento}</p>
+                            <p class="text-xs text-slate-400 mt-1">
+                                ${item.telefone}
+                                ${item.telefone_origem === 'nota_fiscal' ? '<span class="text-emerald-500">(extraído da nota fiscal)</span>' : ''}
+                            </p>
+                        </div>
+                        <div>
+                            <h3 class="text-xs uppercase text-slate-500 font-bold mb-1">Endereço de Entrega</h3>
+                            <p>${end.logradouro || ''}, ${end.numero || ''}</p>
+                            <p class="text-xs text-slate-400">${end.complemento || ''}</p>
+                            <p class="text-xs text-slate-400">${end.bairro || ''} — ${end.cidade || ''}/${end.uf || ''}</p>
+                            <p class="text-xs text-slate-500">CEP: ${end.cep || ''}</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-4">
+                        <div>
+                            <h3 class="text-xs uppercase text-slate-500 font-bold mb-1">Valor da Nota</h3>
+                            <p class="text-emerald-400 font-bold">${fmtMoeda(item.nota_valor)}</p>
+                        </div>
+                        <div>
+                            <h3 class="text-xs uppercase text-slate-500 font-bold mb-1">Valor do Frete</h3>
+                            <p>${fmtMoeda(item.valor_frete)}</p>
+                        </div>
+                        <div>
+                            <h3 class="text-xs uppercase text-slate-500 font-bold mb-1">Transportadora</h3>
+                            <p>${item.transportadora}</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xs uppercase text-slate-500 font-bold mb-2">Produtos (${item.quantidade_itens} itens)</h3>
+                        <table class="w-full text-xs">
+                            <thead class="text-slate-500 text-left">
+                                <tr><th class="pb-1">Código</th><th class="pb-1">Descrição</th><th class="pb-1 text-right">Qtd</th></tr>
+                            </thead>
+                            <tbody>${produtosHtml}</tbody>
+                        </table>
+                    </div>
+
+                    ${item.observacao ? `<div><h3 class="text-xs uppercase text-slate-500 font-bold mb-1">Observação</h3><p class="text-xs">${item.observacao}</p></div>` : ''}
+                `;
+            } catch (err) {
+                body.innerHTML = `<p class="text-red-400 font-bold">Falha ao carregar: ${err.message}</p>`;
+            }
+        }
+
+        function fecharModal() {
+            const modal = document.getElementById('modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target.id === 'modal') fecharModal();
+        });
+    </script>
+</body>
+</html>

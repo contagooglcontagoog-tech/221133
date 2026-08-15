@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.vercel
+.claude/
+
+# dados reais de clientes (PII) e docs com a API key em texto puro — não sobem pro repo
+ordens_hoje.json
+apido sistema.txt
+extrator_pedidos.py
